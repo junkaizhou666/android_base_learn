@@ -1,6 +1,7 @@
 package com.example.myapplication
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -16,6 +17,12 @@ import com.example.myapplication.ui.theme.MyApplicationTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        for (article in sampleArticles) {
+            val authorText = article.author ?: "匿名作者"
+            val linkText = article.url ?: "暂无链接"
+            Log.d("ArticleSample", "#${article.id} ${article.title} | $authorText | $linkText")
+        }
+
         enableEdgeToEdge()
         setContent {
             MyApplicationTheme {
