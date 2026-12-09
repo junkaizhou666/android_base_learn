@@ -6,15 +6,16 @@
 
 ## 当前进度
 
-- 最近核对日期为 2026-12-09（北京时间）。核对分支 `master`，核对到 `21db81b`。
-- 已完成 **2 / 20**。第 01、02 项已完成，第 03–05 项待验证，第 06–20 项待开始。
+- 最近核对日期为 2026-12-09（北京时间）。核对分支 `master`，核对到 `de29ff4`。
+- 已完成 **2 / 20**。第 01、02 项已完成，第 03–06 项待验证，第 07–20 项待开始。
 - `a118436`（2026-10-27 17:37:42，北京时间）提交了 Kotlin、Compose、Gradle Wrapper、Manifest 和模板入口，首页文案为 `Hello Android!`。
 - `0b89bde`（2026-12-08 17:08:57，北京时间）将 `MainActivity` 的首页文案改为 `技术 练习!`，补齐第 01 项的提交证据。运行验收依据用户确认，原版成功启动，修改文案后再次运行验证通过，已完成复盘。
 - `0fa0914`（2026-12-08 21:30:03，北京时间）提交了 `Article`、5 条假数据和启动日志。通过独立 Kotlin 验证确认 5 条数据及缺字段时的默认文案 `匿名作者` 和 `暂无链接`。
 - `0f9b56b`（2026-12-09 12:09:57，北京时间）提交了 `LazyColumn` 文章列表、稳定的文章 ID、长标题截断和点击日志。Kotlin 与 Compose 编译检查通过，已确认 15 个样本 ID 唯一。待在模拟器或真机验证滚动、长标题显示及点击日志中的 ID。
 - `0c21ed4`（2026-12-09 12:42:34，北京时间）将 `ArticleSearchScreen` 接入首页，用 `rememberSaveable` 保存关键词，并实现标题过滤、清空和空结果提示。待在模拟器或真机验证搜索交互及旋转后关键词和结果恢复。
 - `21db81b`（2026-12-09 14:22:58，北京时间）接入 Navigation 3，通过文章 ID 进入详情，并提交了 `ArticleNavigationTest`，覆盖顶部返回和系统返回后的关键词与列表位置恢复。本次环境无法获取 Gradle 所需的 Java 25 工具链，ADB 服务也未能启动，构建与设备测试待验证。
-- 第 06 项工作区观察（尚未提交）。搜索关键词由 Activity 持有的 `ArticleSearchViewModel` 通过 `SavedStateHandle` 和 `StateFlow` 管理，列表通过 `collectAsStateWithLifecycle()` 读取。已添加实例生命周期日志和 Activity 重建 UI 测试。Kotlin 和 Compose 源码独立编译、关键词更新与恢复检查通过。已找到 Java 25，当前环境仍无法连接 Gradle 守护进程和启动 ADB，完整构建与设备验收待验证。
+- `de29ff4`（2026-12-09 15:12:12，北京时间）提交了第 06 项实现和 Activity 重建 UI 测试。搜索关键词由 Activity 持有的 `ArticleSearchViewModel` 通过 `SavedStateHandle` 和 `StateFlow` 管理，列表通过 `collectAsStateWithLifecycle()` 读取。提交前的 Kotlin 和 Compose 源码独立编译、关键词更新与恢复检查已通过。完整构建、UI 测试和旋转时的实例生命周期日志待在可用环境验证。
+- 第 07 项工作区观察（尚未提交）。搜索通过 `viewModelScope` 调用假 Repository，页面显示加载、成功、空结果或失败。首次搜索 `模拟失败` 会触发失败，点击「重试」会再次查询同一个关键词并显示匹配文章。应用和设备测试源码独立编译通过，JVM 检查覆盖状态切换、失败重试和关键词恢复。当前环境无法连接 Gradle 和 ADB 守护进程，完整构建和设备测试待验证。
 
 ## 第 1 周 · Kotlin、Compose 和页面导航
 
@@ -30,7 +31,7 @@
 
 | 任务 | 学习与实操 | 验收 | 状态与证据 |
 | --- | --- | --- | --- |
-| 06 | Activity 生命周期、`ViewModel`、`StateFlow`、`collectAsStateWithLifecycle()` | 页面从 ViewModel 收集状态。通过日志或断点观察旋转时 Activity 和 ViewModel 的重建情况 | 待开始 |
+| 06 | Activity 生命周期、`ViewModel`、`StateFlow`、`collectAsStateWithLifecycle()` | 页面从 ViewModel 收集状态。通过日志或断点观察旋转时 Activity 和 ViewModel 的重建情况 | 待验证 · `de29ff4` · 2026-12-09 15:12:12（北京时间）· 已提交 ViewModel、生命周期日志和重建 UI 测试，待运行验收 |
 | 07 | `suspend`、`viewModelScope` 和 Repository。用假数据源驱动界面 | 成功、加载、空结果和错误可复现，点击重试会重新执行当前查询 | 待开始 |
 | 08 | Retrofit、HTTPS、Manifest 网络权限和 DTO 转换 | 真实 API 查询成功，断网有错误反馈，恢复网络后重试成功 | 待开始 |
 | 09 | 搜索防抖、协程取消和异常处理 | 模拟旧查询慢、新查询快。旧结果不会覆盖新关键词的结果，取消时无网络错误提示 | 待开始 |

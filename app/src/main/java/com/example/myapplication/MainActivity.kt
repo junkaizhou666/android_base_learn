@@ -6,10 +6,22 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
 class MainActivity : ComponentActivity() {
-    private val searchViewModel: ArticleSearchViewModel by viewModels()
+    private val searchViewModel: ArticleSearchViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                ArticleSearchViewModel(
+                    savedStateHandle = createSavedStateHandle(),
+                    repository = FakeArticleRepository(sampleArticles),
+                )
+            }
+        }
+    }
     private val instanceId = System.identityHashCode(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {

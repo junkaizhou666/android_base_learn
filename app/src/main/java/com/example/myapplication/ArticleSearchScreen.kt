@@ -1,12 +1,15 @@
 package com.example.myapplication
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,17 +28,16 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun ArticleSearchScreen(
-    articles: List<Article>,
     query: String,
+    uiState: ArticleSearchUiState,
     onQueryChange: (String) -> Unit,
+    onRetry: () -> Unit,
     onArticleClick: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var isSearchFocused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val finishInput = { focusManager.clearFocus() }
-    val keyword = query.trim()
-    val filteredArticles = articles.filter { it.title.contains(keyword, ignoreCase = true) }
 
     Column(modifier = modifier) {
         OutlinedTextField(
@@ -65,25 +67,40 @@ fun ArticleSearchScreen(
                 .onFocusChanged { isSearchFocused = it.isFocused },
         )
 
-        if (filteredArticles.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(stringResource(R.string.no_matching_articles))
+        Box(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            when (uiState) {
+                ArticleSearchUiState.Loading -> {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularProgressIndicator()
+                        Text(stringResource(R.string.article_search_loading))
+                    }
+                }
+                is ArticleSearchUiState.Success -> {
+                    ArticleList(
+                        articles = uiState.articles,
+                        onArticleClick = { articleId ->
+                            finishInput()
+                            onArticleClick(articleId)
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                ArticleSearchUiState.Empty -> Text(stringResource(R.string.no_matching_articles))
+                ArticleSearchUiState.Error -> {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stringResource(R.string.article_search_error))
+                        TextButton(onClick = onRetry) {
+                            Text(stringResource(R.string.retry_article_search))
+                        }
+                    }
+                }
             }
-        } else {
-            ArticleList(
-                articles = filteredArticles,
-                onArticleClick = { articleId ->
-                    finishInput()
-                    onArticleClick(articleId)
-                },
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            )
         }
     }
 }

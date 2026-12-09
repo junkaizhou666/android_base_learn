@@ -6,6 +6,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -29,6 +30,7 @@ class ArticleNavigationTest {
         val searchField = compose.onNode(hasSetTextAction())
         searchField.performClick().performTextInput(keyword)
         searchField.performImeAction()
+        waitForText("Kotlin 协程取消")
         compose.onNodeWithText("Kotlin 协程取消").assertIsDisplayed()
 
         compose.activityRule.scenario.recreate()
@@ -36,6 +38,22 @@ class ArticleNavigationTest {
         searchField.assertTextContains(keyword)
         compose.onNodeWithText("Kotlin 协程取消").assertIsDisplayed()
         compose.onNodeWithText("Swift 写时复制").assertDoesNotExist()
+    }
+
+    @Test
+    fun retryRunsTheSameQueryAfterSimulatedFailure() {
+        val keyword = "模拟失败"
+        val searchField = compose.onNode(hasSetTextAction())
+        searchField.performClick().performTextInput(keyword)
+        searchField.performImeAction()
+
+        waitForText("搜索失败，请重试")
+        compose.onNodeWithText("重试").performClick()
+
+        val resultTitle = "用协程模拟失败与重试"
+        waitForText(resultTitle)
+        searchField.assertTextContains(keyword)
+        compose.onNodeWithText(resultTitle).assertIsDisplayed()
     }
 
     @Test
@@ -48,6 +66,9 @@ class ArticleNavigationTest {
 
         searchField.performClick().performTextInput(keyword)
         searchField.performImeAction()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(matches.lastIndex)
         val articleRowTop = articleRow.getUnclippedBoundsInRoot().top
 
@@ -65,5 +86,11 @@ class ArticleNavigationTest {
         searchField.assertTextContains(keyword)
         articleRow.assertIsDisplayed()
         assertEquals(articleRowTop, articleRow.getUnclippedBoundsInRoot().top)
+    }
+
+    private fun waitForText(text: String) {
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 }

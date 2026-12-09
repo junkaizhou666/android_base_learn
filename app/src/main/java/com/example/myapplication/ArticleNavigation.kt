@@ -36,11 +36,13 @@ fun ArticleNavigation(articles: List<Article>, searchViewModel: ArticleSearchVie
         entryProvider = entryProvider {
             entry<ArticleListRoute> {
                 val query by searchViewModel.query.collectAsStateWithLifecycle()
+                val searchUiState by searchViewModel.uiState.collectAsStateWithLifecycle()
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     ArticleSearchScreen(
-                        articles = articles,
                         query = query,
+                        uiState = searchUiState,
                         onQueryChange = searchViewModel::onQueryChange,
+                        onRetry = searchViewModel::retry,
                         onArticleClick = { articleId ->
                             Log.d("ArticleClick", "articleId=$articleId")
                             selectedArticleId = articleId

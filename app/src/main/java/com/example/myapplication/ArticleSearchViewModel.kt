@@ -3,18 +3,61 @@ package com.example.myapplication
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.io.IOException
 
-class ArticleSearchViewModel(private val savedStateHandle: SavedStateHandle) : ViewModel() {
+sealed interface ArticleSearchUiState {
+    data object Loading : ArticleSearchUiState
+    data class Success(val articles: List<Article>) : ArticleSearchUiState
+    data object Empty : ArticleSearchUiState
+    data object Error : ArticleSearchUiState
+}
+
+class ArticleSearchViewModel(
+    private val savedStateHandle: SavedStateHandle,
+    private val repository: ArticleRepository,
+) : ViewModel() {
     val query: StateFlow<String> = savedStateHandle.getStateFlow(QUERY_KEY, "")
+    private val _uiState = MutableStateFlow<ArticleSearchUiState>(ArticleSearchUiState.Loading)
+    val uiState: StateFlow<ArticleSearchUiState> = _uiState.asStateFlow()
+    private var searchJob: Job? = null
     private val instanceId = System.identityHashCode(this)
 
     init {
         Log.d("ArticleLifecycle", "ArticleSearchViewModel.init id=$instanceId")
+        search(query.value)
     }
 
     fun onQueryChange(query: String) {
+        if (query == this.query.value) return
         savedStateHandle[QUERY_KEY] = query
+        search(query)
+    }
+
+    fun retry() {
+        search(query.value)
+    }
+
+    private fun search(query: String) {
+        searchJob?.cancel()
+        _uiState.value = ArticleSearchUiState.Loading
+        searchJob = viewModelScope.launch {
+            try {
+                val articles = repository.search(query)
+                _uiState.value = if (articles.isEmpty()) {
+                    ArticleSearchUiState.Empty
+                } else {
+                    ArticleSearchUiState.Success(articles)
+                }
+            } catch (_: IOException) {
+                _uiState.value = ArticleSearchUiState.Error
+            }
+        }
     }
 
     override fun onCleared() {
