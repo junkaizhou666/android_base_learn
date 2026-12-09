@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">My Application</string>
+    <string name="search_article_title">搜索文章标题</string>
+    <string name="clear_article_search">清空</string>
+    <string name="finish_article_search_input">完成</string>
+    <string name="no_matching_articles">没有找到匹配的文章</string>
 </resources>
