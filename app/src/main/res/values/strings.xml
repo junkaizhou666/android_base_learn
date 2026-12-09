@@ -4,4 +4,9 @@
     <string name="clear_article_search">清空</string>
     <string name="finish_article_search_input">完成</string>
     <string name="no_matching_articles">没有找到匹配的文章</string>
+    <string name="article_detail_title">文章详情</string>
+    <string name="article_detail_back">返回</string>
+    <string name="article_not_found">未找到这篇文章</string>
+    <string name="article_unknown_author">匿名作者</string>
+    <string name="article_no_link">暂无链接</string>
 </resources>

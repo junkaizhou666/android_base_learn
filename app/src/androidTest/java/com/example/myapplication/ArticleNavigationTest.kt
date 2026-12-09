@@ -1,0 +1,54 @@
+package com.example.myapplication
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso.pressBack
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ArticleNavigationTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun bothBackActionsRestoreSearchAndListPosition() {
+        val keyword = "o"
+        val matches = sampleArticles.filter { it.title.contains(keyword, ignoreCase = true) }
+        val article = matches.last()
+        val searchField = compose.onNode(hasSetTextAction())
+        val articleRow = compose.onNodeWithText(article.title)
+
+        searchField.performClick().performTextInput(keyword)
+        searchField.performImeAction()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(matches.lastIndex)
+        val articleRowTop = articleRow.getUnclippedBoundsInRoot().top
+
+        articleRow.performClick()
+        compose.onNodeWithText("文章详情").assertIsDisplayed()
+        compose.onNodeWithText(article.title).assertIsDisplayed()
+        compose.onNodeWithText("返回").performClick()
+        searchField.assertTextContains(keyword)
+        articleRow.assertIsDisplayed()
+        assertEquals(articleRowTop, articleRow.getUnclippedBoundsInRoot().top)
+
+        articleRow.performClick()
+        compose.onNodeWithText("文章详情").assertIsDisplayed()
+        pressBack()
+        searchField.assertTextContains(keyword)
+        articleRow.assertIsDisplayed()
+        assertEquals(articleRowTop, articleRow.getUnclippedBoundsInRoot().top)
+    }
+}
