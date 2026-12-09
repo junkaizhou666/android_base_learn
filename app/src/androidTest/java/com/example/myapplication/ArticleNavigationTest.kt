@@ -24,6 +24,21 @@ class ArticleNavigationTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun searchQueryAndResultsSurviveActivityRecreation() {
+        val keyword = "协程取消"
+        val searchField = compose.onNode(hasSetTextAction())
+        searchField.performClick().performTextInput(keyword)
+        searchField.performImeAction()
+        compose.onNodeWithText("Kotlin 协程取消").assertIsDisplayed()
+
+        compose.activityRule.scenario.recreate()
+
+        searchField.assertTextContains(keyword)
+        compose.onNodeWithText("Kotlin 协程取消").assertIsDisplayed()
+        compose.onNodeWithText("Swift 写时复制").assertDoesNotExist()
+    }
+
+    @Test
     fun bothBackActionsRestoreSearchAndListPosition() {
         val keyword = "o"
         val matches = sampleArticles.filter { it.title.contains(keyword, ignoreCase = true) }

@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,10 +26,11 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun ArticleSearchScreen(
     articles: List<Article>,
+    query: String,
+    onQueryChange: (String) -> Unit,
     onArticleClick: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
     var isSearchFocused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val finishInput = { focusManager.clearFocus() }
@@ -40,7 +40,7 @@ fun ArticleSearchScreen(
     Column(modifier = modifier) {
         OutlinedTextField(
             value = query,
-            onValueChange = { query = it },
+            onValueChange = onQueryChange,
             label = { Text(stringResource(R.string.search_article_title)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -48,7 +48,7 @@ fun ArticleSearchScreen(
             trailingIcon = {
                 Row {
                     if (query.isNotEmpty()) {
-                        TextButton(onClick = { query = "" }) {
+                        TextButton(onClick = { onQueryChange("") }) {
                             Text(stringResource(R.string.clear_article_search))
                         }
                     }

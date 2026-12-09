@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
@@ -21,7 +22,7 @@ private data object ArticleListRoute : ArticleRoute
 private data class ArticleDetailRoute(val articleId: Int) : ArticleRoute
 
 @Composable
-fun ArticleNavigation(articles: List<Article>) {
+fun ArticleNavigation(articles: List<Article>, searchViewModel: ArticleSearchViewModel) {
     // 列表始终在栈底，保存选中的 ID 就能重建这两个页面的返回栈。
     var selectedArticleId by rememberSaveable { mutableStateOf<Int?>(null) }
     val backStack = listOfNotNull(ArticleListRoute, selectedArticleId?.let(::ArticleDetailRoute))
@@ -34,9 +35,12 @@ fun ArticleNavigation(articles: List<Article>) {
         entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
         entryProvider = entryProvider {
             entry<ArticleListRoute> {
+                val query by searchViewModel.query.collectAsStateWithLifecycle()
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     ArticleSearchScreen(
                         articles = articles,
+                        query = query,
+                        onQueryChange = searchViewModel::onQueryChange,
                         onArticleClick = { articleId ->
                             Log.d("ArticleClick", "articleId=$articleId")
                             selectedArticleId = articleId
