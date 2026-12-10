@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,17 +38,18 @@ class ArticleSearchViewModel(
     fun onQueryChange(query: String) {
         if (query == this.query.value) return
         savedStateHandle[QUERY_KEY] = query
-        search(query)
+        search(query, debounceMillis = if (query.isEmpty()) 0L else SEARCH_DEBOUNCE_MILLIS)
     }
 
     fun retry() {
         search(query.value)
     }
 
-    private fun search(query: String) {
+    private fun search(query: String, debounceMillis: Long = 0L) {
         searchJob?.cancel()
         _uiState.value = ArticleSearchUiState.Loading
         searchJob = viewModelScope.launch {
+            delay(debounceMillis)
             try {
                 val articles = repository.search(query)
                 ensureActive()
@@ -70,5 +72,6 @@ class ArticleSearchViewModel(
 
     private companion object {
         const val QUERY_KEY = "articleSearchQuery"
+        const val SEARCH_DEBOUNCE_MILLIS = 300L
     }
 }
