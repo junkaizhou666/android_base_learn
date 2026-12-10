@@ -17,7 +17,7 @@ class MainActivity : ComponentActivity() {
             initializer {
                 ArticleSearchViewModel(
                     savedStateHandle = createSavedStateHandle(),
-                    repository = FakeArticleRepository(sampleArticles),
+                    repository = (application as ArticleApplication).createArticleRepository(),
                 )
             }
         }
@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MyApplicationTheme {
-                ArticleNavigation(articles = sampleArticles, searchViewModel = searchViewModel)
+                ArticleNavigation(searchViewModel = searchViewModel)
             }
         }
     }

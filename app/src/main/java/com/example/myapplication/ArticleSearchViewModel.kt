@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,12 +50,14 @@ class ArticleSearchViewModel(
         searchJob = viewModelScope.launch {
             try {
                 val articles = repository.search(query)
+                ensureActive()
                 _uiState.value = if (articles.isEmpty()) {
                     ArticleSearchUiState.Empty
                 } else {
                     ArticleSearchUiState.Success(articles)
                 }
             } catch (_: IOException) {
+                ensureActive()
                 _uiState.value = ArticleSearchUiState.Error
             }
         }

@@ -42,7 +42,7 @@ class ArticleNavigationTest {
 
     @Test
     fun retryRunsTheSameQueryAfterSimulatedFailure() {
-        val keyword = "模拟失败"
+        val keyword = "Swift"
         val searchField = compose.onNode(hasSetTextAction())
         searchField.performClick().performTextInput(keyword)
         searchField.performImeAction()
@@ -50,7 +50,7 @@ class ArticleNavigationTest {
         waitForText("搜索失败，请重试")
         compose.onNodeWithText("重试").performClick()
 
-        val resultTitle = "用协程模拟失败与重试"
+        val resultTitle = "Swift 写时复制"
         waitForText(resultTitle)
         searchField.assertTextContains(keyword)
         compose.onNodeWithText(resultTitle).assertIsDisplayed()
