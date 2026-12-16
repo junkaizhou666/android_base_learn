@@ -29,18 +29,16 @@ class ArticleSearchViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val repository: ArticleRepository,
 ) : ViewModel() {
-    val query: StateFlow<String>
+    // null 表示尚未从 Room 读到初始词，"" 表示用户清空了搜索框。任务恢复时必须保留这个区别。
+    val query: StateFlow<String?> = savedStateHandle.getStateFlow(QUERY_KEY, null)
     private val _uiState = MutableStateFlow<ArticleSearchUiState>(ArticleSearchUiState.Loading)
     val uiState: StateFlow<ArticleSearchUiState> = _uiState.asStateFlow()
     private var searchJob: Job? = null
     private val instanceId = System.identityHashCode(this)
 
     init {
-        Log.d("ArticleLifecycle", "ArticleSearchViewModel.init id=$instanceId")
-        // getStateFlow 会写入默认值，需要先区分全新启动和用户主动清空后的恢复。
-        val restoredQuery = savedStateHandle.get<String>(QUERY_KEY)
-        query = savedStateHandle.getStateFlow(QUERY_KEY, "")
-        search(restoredQuery)
+        Log.d("ArticleLifecycle", "ArticleSearchViewModel.init id=$instanceId savedQuery=${query.value != null}")
+        search(query.value)
     }
 
     fun onQueryChange(query: String) {
@@ -65,13 +63,20 @@ class ArticleSearchViewModel(
             val cached = if (visible == null) repository.lastSearch() else null
             ensureActive()
             val keyword = requestedQuery ?: cached?.query.orEmpty()
-            if (requestedQuery == null) savedStateHandle[QUERY_KEY] = keyword
+            if (requestedQuery == null) {
+                // 只写入轻量的输入状态，列表和收藏仍由 Room 持久化。
+                savedStateHandle[QUERY_KEY] = keyword
+                Log.d("ArticleLifecycle", "Initial search fromRoom=${cached != null}")
+            }
 
             // 只有同一关键词才能沿用旧结果，搜索其他词时不能把旧文章当成新结果。
             val previous = visible ?: cached?.takeIf { it.query == keyword }?.let {
                 ArticleSearchUiState.Success(it.articles)
             }
             if (previous != null) {
+                if (visible == null) {
+                    Log.d("ArticleLifecycle", "Restored search results from Room count=${previous.articles.size}")
+                }
                 _uiState.value = previous.copy(refresh = RefreshState.Refreshing)
             }
             try {

@@ -1,6 +1,7 @@
 package com.example.myapplication
 
 import android.os.Bundle
+import android.os.Process
 import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -34,7 +35,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Log.d("ArticleLifecycle", "MainActivity.onCreate id=$instanceId")
+        trace("onCreate hasSavedState=${savedInstanceState != null}")
         enableEdgeToEdge()
         setContent {
             MyApplicationTheme {
@@ -46,11 +47,32 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        trace("onStart")
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        trace("onSaveInstanceState")
+    }
+
+    override fun onStop() {
+        super.onStop()
+        trace("onStop")
+    }
+
     override fun onDestroy() {
+        trace("onDestroy changingConfigurations=$isChangingConfigurations")
+        super.onDestroy()
+    }
+
+    // 旋转时对比 Activity 和 ViewModel 实例，进程重建时同时对比 PID。日志不打印搜索内容。
+    private fun trace(event: String) {
         Log.d(
             "ArticleLifecycle",
-            "MainActivity.onDestroy id=$instanceId changingConfigurations=$isChangingConfigurations",
+            "MainActivity.$event pid=${Process.myPid()} activity=$instanceId " +
+                "viewModel=${System.identityHashCode(searchViewModel)}",
         )
-        super.onDestroy()
     }
 }

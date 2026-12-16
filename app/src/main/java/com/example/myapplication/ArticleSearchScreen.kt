@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
@@ -17,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,6 +42,8 @@ fun ArticleSearchScreen(
     var isSearchFocused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val finishInput = { focusManager.clearFocus() }
+    // 加载中列表会暂时离开组合。把位置留在页面上，换关键词时才重置。
+    val listState = key(query) { rememberLazyListState() }
 
     Column(modifier = modifier) {
         OutlinedTextField(
@@ -113,6 +117,7 @@ fun ArticleSearchScreen(
                     } else {
                         ArticleList(
                             articles = uiState.articles,
+                            listState = listState,
                             onArticleClick = { article ->
                                 finishInput()
                                 onArticleClick(article)

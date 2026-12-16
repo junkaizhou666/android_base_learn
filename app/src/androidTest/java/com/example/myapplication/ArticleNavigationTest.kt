@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
@@ -28,7 +29,9 @@ import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -208,8 +211,15 @@ class ArticleNavigationTest {
         waitForText("Kotlin 协程取消")
         compose.onNodeWithText("Kotlin 协程取消").assertIsDisplayed()
 
+        val oldActivity = compose.activity
+        val oldModel = compose.runOnIdle { ViewModelProvider(oldActivity)[ArticleSearchViewModel::class.java] }
         compose.activityRule.scenario.recreate()
 
+        val newActivity = compose.activity
+        assertNotSame(oldActivity, newActivity)
+        compose.runOnIdle {
+            assertSame(oldModel, ViewModelProvider(newActivity)[ArticleSearchViewModel::class.java])
+        }
         searchField.assertTextContains(keyword)
         compose.onNodeWithText("Kotlin 协程取消").assertIsDisplayed()
         compose.onNodeWithText("Swift 写时复制").assertDoesNotExist()

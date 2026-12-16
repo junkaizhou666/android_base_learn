@@ -2,9 +2,11 @@ package com.example.myapplication
 
 import android.database.sqlite.SQLiteException
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -98,6 +100,69 @@ class ArticleSearchViewModelTest {
         assertEquals(listOf("Swift", "Swift"), remote.queries)
         assertEquals(ArticleSearchUiState.Success(fresh), reopened.uiState.value)
         assertEquals(CachedSearch("Swift", fresh), cache.value)
+    }
+
+    @Test
+    fun savingBeforeTheFirstCacheReadDoesNotTurnAnUnresolvedQueryIntoAnExplicitClear() = runTest {
+        val old = listOf(Article(7, "Kotlin 协程"))
+        val cache = MemoryCache(CachedSearch("Kotlin", old))
+        val offline = RecordingRepository { throw IOException("离线") }
+        val repository = CachingArticleRepository(offline, cache)
+        val handle = SavedStateHandle()
+        val original = ArticleSearchViewModel(handle, repository)
+
+        // 调度器还没有执行第一次读取。此时保存任务，不能把输入框的占位空串当成用户输入。
+        val restored = ArticleSearchViewModel(saveAndStop(original, handle), repository)
+        advanceUntilIdle()
+
+        assertEquals("Kotlin", restored.query.value)
+        assertEquals(listOf("Kotlin"), offline.queries)
+        assertEquals(ArticleSearchUiState.Success(old, RefreshState.Failed), restored.uiState.value)
+    }
+
+    @Test
+    fun restoredTaskKeepsPendingInputButANewTaskUsesTheLastSuccessfulSearch() = runTest {
+        val articles = listOf(Article(42, "Kotlin 协程"))
+        val cache = MemoryCache(CachedSearch("Kotlin", articles))
+        val offline = RecordingRepository { throw IOException("离线") }
+        val repository = CachingArticleRepository(offline, cache)
+        val handle = SavedStateHandle()
+        val original = ArticleSearchViewModel(handle, repository)
+        runCurrent()
+        original.onQueryChange("Swift")
+
+        // 新词还在 300 ms 防抖期，任务里应已保存输入，Room 仍只有上次成功的结果。
+        val snapshot = saveAndStop(original, handle)
+        assertEquals(setOf("articleSearchQuery"), snapshot.keys())
+        val restored = ArticleSearchViewModel(snapshot, repository)
+        runCurrent()
+        assertEquals("Swift", restored.query.value)
+        assertEquals("Swift", offline.queries.last())
+        assertEquals(ArticleSearchUiState.Error, restored.uiState.value)
+
+        val fresh = ArticleSearchViewModel(SavedStateHandle(), repository)
+        advanceUntilIdle()
+        assertEquals(listOf("Kotlin", "Swift", "Kotlin"), offline.queries)
+        assertEquals("Kotlin", fresh.query.value)
+        assertEquals(ArticleSearchUiState.Success(articles, RefreshState.Failed), fresh.uiState.value)
+        assertEquals(CachedSearch("Kotlin", articles), cache.value)
+    }
+
+    @Test
+    fun clearingTheInputSurvivesRestorationEvenBeforeTheEmptySearchCompletes() = runTest {
+        val cache = MemoryCache(CachedSearch("Kotlin", listOf(Article(7, "Kotlin 协程"))))
+        val offline = RecordingRepository { throw IOException("离线") }
+        val repository = CachingArticleRepository(offline, cache)
+        val handle = SavedStateHandle()
+        val original = ArticleSearchViewModel(handle, repository)
+        runCurrent()
+        original.onQueryChange("")
+        val restored = ArticleSearchViewModel(saveAndStop(original, handle), repository)
+        advanceUntilIdle()
+
+        assertEquals("", restored.query.value)
+        assertEquals(listOf("Kotlin", ""), offline.queries)
+        assertEquals(ArticleSearchUiState.Error, restored.uiState.value)
     }
 
     @Test
@@ -227,6 +292,13 @@ class ArticleSearchViewModelTest {
         assertTrue(oldRequestReturnedAfterCancellation)
         assertEquals(expected, viewModel.uiState.value)
         assertEquals(CachedSearch("Kotlin", kotlinArticles), cache.value)
+    }
+
+    // 只复制可恢复的字段，取消原实例的在途请求。真实 Bundle 往返由设备测试覆盖。
+    private fun saveAndStop(model: ArticleSearchViewModel, handle: SavedStateHandle): SavedStateHandle {
+        val snapshot = handle.keys().associateWith { handle.get<Any?>(it) }
+        model.viewModelScope.cancel()
+        return SavedStateHandle(snapshot)
     }
 
     private class MemoryCache(var value: CachedSearch? = null) : SearchCacheDao {

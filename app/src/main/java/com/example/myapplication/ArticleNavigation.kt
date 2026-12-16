@@ -108,7 +108,7 @@ internal fun ArticleNavigation(
                     },
                 ) { innerPadding ->
                     ArticleSearchScreen(
-                        query = query,
+                        query = query.orEmpty(),
                         uiState = searchUiState,
                         onQueryChange = searchViewModel::onQueryChange,
                         onRetry = searchViewModel::retry,
