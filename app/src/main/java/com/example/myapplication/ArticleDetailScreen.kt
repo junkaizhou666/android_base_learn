@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -20,7 +21,12 @@ import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ArticleDetailScreen(article: Article?, onBack: () -> Unit) {
+internal fun ArticleDetailScreen(
+    article: Article?,
+    favoriteStatus: FavoriteArticleStatus,
+    onSaveFavorite: (Article) -> Unit,
+    onBack: () -> Unit,
+) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -48,6 +54,26 @@ fun ArticleDetailScreen(article: Article?, onBack: () -> Unit) {
                 Text(article.title, style = MaterialTheme.typography.headlineSmall)
                 Text(article.author ?: stringResource(R.string.article_unknown_author))
                 Text(article.url ?: stringResource(R.string.article_no_link))
+                Button(
+                    onClick = { onSaveFavorite(article) },
+                    enabled = favoriteStatus == FavoriteArticleStatus.NotSaved ||
+                        favoriteStatus == FavoriteArticleStatus.SaveFailed,
+                ) {
+                    val label = when (favoriteStatus) {
+                        FavoriteArticleStatus.Saving -> R.string.article_favorite_saving
+                        FavoriteArticleStatus.Saved -> R.string.article_favorite_saved
+                        else -> R.string.article_save_favorite
+                    }
+                    Text(stringResource(label))
+                }
+                val errorMessage = when (favoriteStatus) {
+                    FavoriteArticleStatus.ReadFailed -> R.string.article_favorite_read_failed
+                    FavoriteArticleStatus.SaveFailed -> R.string.article_favorite_save_failed
+                    else -> null
+                }
+                if (errorMessage != null) {
+                    Text(stringResource(errorMessage), color = MaterialTheme.colorScheme.error)
+                }
             }
         }
     }

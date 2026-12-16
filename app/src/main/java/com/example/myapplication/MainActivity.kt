@@ -22,6 +22,14 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+    private val favoritesViewModel: FavoriteArticlesViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val database = (application as ArticleApplication).articleDatabase
+                FavoriteArticlesViewModel(database.favoriteArticleDao())
+            }
+        }
+    }
     private val instanceId = System.identityHashCode(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,7 +38,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MyApplicationTheme {
-                ArticleNavigation(searchViewModel = searchViewModel)
+                ArticleNavigation(
+                    searchViewModel = searchViewModel,
+                    favoritesViewModel = favoritesViewModel,
+                )
             }
         }
     }

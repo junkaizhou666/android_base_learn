@@ -12,4 +12,9 @@
     <string name="article_not_found">未找到这篇文章</string>
     <string name="article_unknown_author">匿名作者</string>
     <string name="article_no_link">暂无链接</string>
+    <string name="article_save_favorite">收藏</string>
+    <string name="article_favorite_saving">收藏中…</string>
+    <string name="article_favorite_saved">已收藏</string>
+    <string name="article_favorite_read_failed">无法读取收藏状态</string>
+    <string name="article_favorite_save_failed">收藏失败，请重试</string>
 </resources>

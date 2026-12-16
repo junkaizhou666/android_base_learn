@@ -40,7 +40,10 @@ private val selectedArticleSaver = Saver<Article?, Any>(
 )
 
 @Composable
-fun ArticleNavigation(searchViewModel: ArticleSearchViewModel) {
+internal fun ArticleNavigation(
+    searchViewModel: ArticleSearchViewModel,
+    favoritesViewModel: FavoriteArticlesViewModel,
+) {
     // 保存打开时的文章，详情恢复时可以直接显示，无需等待列表重新加载。
     var selectedArticle by rememberSaveable(stateSaver = selectedArticleSaver) {
         mutableStateOf<Article?>(null)
@@ -80,8 +83,16 @@ fun ArticleNavigation(searchViewModel: ArticleSearchViewModel) {
                 val article = remember(route.articleId) {
                     selectedArticle?.takeIf { it.id == route.articleId }
                 }
+                val favoriteStatusFlow = remember(favoritesViewModel, route.articleId) {
+                    favoritesViewModel.observeStatus(route.articleId)
+                }
+                val favoriteStatus by favoriteStatusFlow.collectAsStateWithLifecycle(
+                    initialValue = FavoriteArticleStatus.Loading,
+                )
                 ArticleDetailScreen(
                     article = article,
+                    favoriteStatus = favoriteStatus,
+                    onSaveFavorite = favoritesViewModel::save,
                     onBack = onBack,
                 )
             }

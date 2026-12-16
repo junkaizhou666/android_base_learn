@@ -1,10 +1,13 @@
 package com.example.myapplication
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -23,6 +26,28 @@ import org.junit.runner.RunWith
 class ArticleNavigationTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun savedArticleStaysSavedWhenOpeningDetailsAgain() {
+        val app = compose.activity.application as ArticleTestApplication
+        app.articleDatabase.clearAllTables()
+        val title = sampleArticles.first().title
+        waitForText(title)
+        compose.onNodeWithText(title).performClick()
+
+        val save = hasText("收藏") and isEnabled()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(save).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(save).performClick()
+        waitForText("已收藏")
+        compose.onNodeWithText("已收藏").assertIsNotEnabled()
+
+        compose.onNodeWithText("返回").performClick()
+        compose.onNodeWithText(title).performClick()
+        waitForText("已收藏")
+        compose.onNodeWithText("已收藏").assertIsNotEnabled()
+    }
 
     @Test
     fun searchQueryAndResultsSurviveActivityRecreation() {
