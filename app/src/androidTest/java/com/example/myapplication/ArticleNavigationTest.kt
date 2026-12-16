@@ -1,7 +1,7 @@
 package com.example.myapplication
 
 import android.view.View
-import android.widget.ListView
+import android.widget.TextView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.click
@@ -38,6 +39,45 @@ class ArticleNavigationTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun xmlFavoritesOpenTheRightArticleAfterAnInsertionAndRemoval() {
+        val database = (compose.activity.application as ArticleTestApplication).articleDatabase
+        database.clearAllTables()
+        val dao = database.favoriteArticleDao()
+        val first = FavoriteArticleEntity(31, "同名收藏", "小周", null)
+        val second = FavoriteArticleEntity(85, "同名收藏", "小李", "https://example.com/85")
+
+        compose.onNodeWithText("XML 收藏").performClick()
+        waitForXmlView(R.id.message)
+        runBlocking { dao.insert(first) }
+        waitForFavoriteRows(first.id)
+        runBlocking { dao.insert(second) }
+        waitForFavoriteRows(first.id, second.id)
+
+        // 页面保持打开，让第二行移动到第一行，再验证点击打开的详情。
+        runBlocking { dao.deleteById(first.id) }
+        waitForFavoriteRows(second.id)
+        onView(withText("小李")).perform(click())
+        waitForText("已收藏")
+        compose.onNodeWithText("小李").assertIsDisplayed()
+        compose.onNodeWithText(requireNotNull(second.url)).assertIsDisplayed()
+    }
+
+    @Test
+    fun rebindingTheSameHolderClearsThePreviousAuthor() {
+        val activity = compose.activity
+        compose.runOnIdle {
+            val adapter = FavoriteListAdapter { }
+            adapter.submitList(listOf(Article(1, "第一篇", "小周"), Article(2, "第二篇")))
+            val holder = adapter.onCreateViewHolder(RecyclerView(activity), 0)
+            val author = requireNotNull(holder.itemView.findViewById<TextView>(R.id.author))
+            adapter.onBindViewHolder(holder, 0)
+            assertEquals("小周", author.text.toString())
+            adapter.onBindViewHolder(holder, 1)
+            assertEquals(activity.getString(R.string.article_unknown_author), author.text.toString())
+        }
+    }
+
+    @Test
     fun xmlFavoritesSurviveRecreationAndReflectRemovalFromDetails() {
         val database = (compose.activity.application as ArticleTestApplication).articleDatabase
         database.clearAllTables()
@@ -46,7 +86,7 @@ class ArticleNavigationTest {
 
         compose.onNodeWithText("XML 收藏").performClick()
         waitForXmlView(R.id.title)
-        val oldList = compose.runOnIdle { compose.activity.findViewById<ListView>(R.id.articles)!! }
+        val oldList = compose.runOnIdle { compose.activity.findViewById<RecyclerView>(R.id.articles)!! }
         compose.activityRule.scenario.recreate()
         waitForXmlView(R.id.title)
         compose.runOnIdle { assertNull(oldList.adapter) }
@@ -221,6 +261,19 @@ class ArticleNavigationTest {
         searchField.assertTextContains(keyword)
         articleRow.assertIsDisplayed()
         assertEquals(articleRowTop, articleRow.getUnclippedBoundsInRoot().top)
+    }
+
+    private fun waitForFavoriteRows(vararg ids: Int) {
+        val activity = compose.activity
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.runOnUiThread {
+                val list = activity.findViewById<RecyclerView>(R.id.articles)
+                val adapter = list?.adapter ?: return@runOnUiThread false
+                list.isShown && !list.hasPendingAdapterUpdates() && !list.isAnimating &&
+                    adapter.hasStableIds() && adapter.itemCount == ids.size &&
+                    ids.indices.all { adapter.getItemId(it) == ids[it].toLong() }
+            }
+        }
     }
 
     private fun waitForXmlView(id: Int) {

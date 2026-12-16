@@ -2,17 +2,15 @@ package com.example.myapplication
 
 import android.os.Bundle
 import android.util.Log
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
-import android.widget.BaseAdapter
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.DividerItemDecoration
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.myapplication.databinding.FragmentXmlFavoritesBinding
-import com.example.myapplication.databinding.ItemFavoriteArticleBinding
 import kotlinx.coroutines.launch
 
 class XmlFavoritesFragment : Fragment(R.layout.fragment_xml_favorites) {
@@ -30,10 +28,11 @@ class XmlFavoritesFragment : Fragment(R.layout.fragment_xml_favorites) {
 
         // 和 Compose 收藏页、详情页使用同一个 Activity 作用域的 ViewModel。
         val viewModel = (requireActivity() as MainActivity).favoritesViewModel
-        val adapter = FavoriteListAdapter()
-        views.articles.adapter = adapter
-        views.articles.setOnItemClickListener { _, _, position, _ ->
-            onArticleClick?.invoke(adapter.getItem(position))
+        val adapter = FavoriteListAdapter { article -> onArticleClick?.invoke(article) }
+        with(views.articles) {
+            layoutManager = LinearLayoutManager(context)
+            addItemDecoration(DividerItemDecoration(context, DividerItemDecoration.VERTICAL))
+            this.adapter = adapter
         }
         views.back.setOnClickListener { onBack?.invoke() }
 
@@ -59,7 +58,8 @@ class XmlFavoritesFragment : Fragment(R.layout.fragment_xml_favorites) {
             views.action.setText(if (failed) R.string.retry_action else R.string.favorites_browse)
             views.action.setOnClickListener { if (failed) retry() else onBack?.invoke() }
         }
-        adapter.submit(articles)
+        // Room 每次发出新的列表快照。空列表传 null 可立即清空，避免旧数据闪现。
+        adapter.submitList(articles.ifEmpty { null })
     }
 
     override fun onDestroyView() {
@@ -74,29 +74,5 @@ class XmlFavoritesFragment : Fragment(R.layout.fragment_xml_favorites) {
         onArticleClick = null
         onBack = null
         super.onDetach()
-    }
-}
-
-internal class FavoriteListAdapter : BaseAdapter() {
-    private var articles: List<Article> = emptyList()
-
-    fun submit(items: List<Article>) {
-        articles = items
-        notifyDataSetChanged()
-    }
-
-    override fun getCount() = articles.size
-    override fun getItem(position: Int) = articles[position]
-    override fun getItemId(position: Int) = getItem(position).id.toLong()
-    override fun hasStableIds() = true
-
-    override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-        val row = convertView?.tag as? ItemFavoriteArticleBinding
-            ?: ItemFavoriteArticleBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-                .also { it.root.tag = it }
-        val article = getItem(position)
-        row.title.text = article.title
-        row.author.text = article.author ?: parent.context.getString(R.string.article_unknown_author)
-        return row.root
     }
 }
