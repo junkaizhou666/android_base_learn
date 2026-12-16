@@ -41,7 +41,27 @@ class FavoriteArticleDaoTest {
 
             database.close()
             database = openDatabase()
-            assertEquals(article, database.favoriteArticleDao().observeFavorite(article.id).first())
+            val reopened = database.favoriteArticleDao()
+            assertEquals(article, reopened.observeFavorite(article.id).first())
+            assertEquals(listOf(article), reopened.observeAll().first())
+
+            val other = article.copy(id = 7, url = null)
+            withTimeout(5_000) {
+                val lists = reopened.observeAll().produceIn(this)
+                try {
+                    assertEquals(listOf(article), lists.receive())
+                    reopened.insert(other)
+                    assertEquals(listOf(other, article), lists.receive())
+                    reopened.deleteById(article.id)
+                    assertEquals(listOf(other), lists.receive())
+                    assertNull(reopened.observeFavorite(article.id).first())
+                } finally {
+                    lists.cancel()
+                }
+            }
+            database.close()
+            database = openDatabase()
+            assertEquals(listOf(other), database.favoriteArticleDao().observeAll().first())
         } finally {
             database.close()
             context.deleteDatabase(databaseName)

@@ -34,7 +34,7 @@ fun ArticleSearchScreen(
     uiState: ArticleSearchUiState,
     onQueryChange: (String) -> Unit,
     onRetry: () -> Unit,
-    onArticleClick: (Int) -> Unit,
+    onArticleClick: (Article) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var isSearchFocused by remember { mutableStateOf(false) }
@@ -87,7 +87,7 @@ fun ArticleSearchScreen(
                         color = MaterialTheme.colorScheme.error,
                     )
                     TextButton(onClick = onRetry) {
-                        Text(stringResource(R.string.retry_article_search))
+                        Text(stringResource(R.string.retry_action))
                     }
                 }
             }
@@ -113,9 +113,9 @@ fun ArticleSearchScreen(
                     } else {
                         ArticleList(
                             articles = uiState.articles,
-                            onArticleClick = { articleId ->
+                            onArticleClick = { article ->
                                 finishInput()
-                                onArticleClick(articleId)
+                                onArticleClick(article)
                             },
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -125,7 +125,7 @@ fun ArticleSearchScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(stringResource(R.string.article_search_error))
                         TextButton(onClick = onRetry) {
-                            Text(stringResource(R.string.retry_article_search))
+                            Text(stringResource(R.string.retry_action))
                         }
                     }
                 }

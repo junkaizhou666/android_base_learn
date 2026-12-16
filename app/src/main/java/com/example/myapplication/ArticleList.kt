@@ -23,13 +23,13 @@ import com.example.myapplication.ui.theme.MyApplicationTheme
 @Composable
 fun ArticleList(
     articles: List<Article>,
-    onArticleClick: (Int) -> Unit,
+    onArticleClick: (Article) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
     LazyColumn(modifier = modifier, state = listState) {
         items(articles, key = { it.id }) { article ->
-            ArticleRow(article = article, onClick = { onArticleClick(article.id) })
+            ArticleRow(article = article, onClick = { onArticleClick(article) })
             HorizontalDivider()
         }
     }

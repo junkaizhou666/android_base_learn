@@ -1,6 +1,7 @@
 package com.example.myapplication
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -28,6 +30,60 @@ class ArticleNavigationTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun favoritesOpenOutsideCurrentSearchAndReturnToTheRightListAfterRemoval() {
+        val app = compose.activity.application as ArticleTestApplication
+        app.articleDatabase.clearAllTables()
+        val article = sampleArticles.first()
+        waitForText(article.title)
+        compose.onNodeWithText(article.title).performClick()
+        waitForEnabled("收藏")
+        compose.onNodeWithText("收藏").performClick()
+        waitForText("已收藏")
+        compose.onNodeWithText("返回").performClick()
+
+        val field = compose.onNode(hasSetTextAction())
+        field.performClick().performTextInput("协程取消")
+        field.performImeAction()
+        waitForText("Kotlin 协程取消")
+        compose.onNodeWithText(article.title).assertDoesNotExist()
+        compose.onNodeWithText("我的收藏").performClick()
+        waitForText(article.title)
+        compose.onNodeWithText(article.title).performClick()
+        compose.activityRule.scenario.recreate()
+        waitForText("已收藏")
+        compose.onNodeWithText(requireNotNull(article.author)).assertIsDisplayed()
+        compose.onNodeWithText(requireNotNull(article.url)).assertIsDisplayed()
+        compose.onNodeWithText("打开原文").assertIsEnabled()
+        compose.onNodeWithText("取消收藏").performClick()
+        waitForEnabled("收藏")
+        pressBack()
+        waitForText("还没有收藏文章")
+        compose.onNodeWithText(article.title).assertDoesNotExist()
+        compose.onNodeWithText("返回").performClick()
+        field.assertTextContains("协程取消")
+        compose.onNodeWithText("Kotlin 协程取消").assertIsDisplayed()
+    }
+
+    @Test
+    fun missingUrlDisablesOpeningTheOriginalButKeepsCachedDetails() {
+        val app = compose.activity.application as ArticleTestApplication
+        app.articleDatabase.clearAllTables()
+        val article = FavoriteArticleEntity(90, "仅保存在本地的文章", null, null)
+        runBlocking { app.articleDatabase.favoriteArticleDao().insert(article) }
+        compose.onNodeWithText("我的收藏").performClick()
+        waitForText(article.title)
+        compose.onNodeWithText(article.title).performClick()
+        waitForText("已收藏")
+        compose.onNodeWithText("匿名作者").assertIsDisplayed()
+        compose.onNodeWithText("暂无链接").assertIsDisplayed()
+        compose.onNodeWithText("打开原文").assertIsNotEnabled()
+        compose.onNodeWithText("返回").performClick()
+        waitForText(article.title)
+        pressBack()
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
+    }
+
+    @Test
     fun savedArticleStaysSavedWhenOpeningDetailsAgain() {
         val app = compose.activity.application as ArticleTestApplication
         app.articleDatabase.clearAllTables()
@@ -35,11 +91,8 @@ class ArticleNavigationTest {
         waitForText(title)
         compose.onNodeWithText(title).performClick()
 
-        val save = hasText("收藏") and isEnabled()
-        compose.waitUntil(timeoutMillis = 5_000) {
-            compose.onAllNodes(save).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNode(save).performClick()
+        waitForEnabled("收藏")
+        compose.onNodeWithText("收藏").performClick()
         waitForText("已收藏")
         compose.onNodeWithText("已收藏").assertIsNotEnabled()
 
@@ -111,6 +164,13 @@ class ArticleNavigationTest {
         searchField.assertTextContains(keyword)
         articleRow.assertIsDisplayed()
         assertEquals(articleRowTop, articleRow.getUnclippedBoundsInRoot().top)
+    }
+
+    private fun waitForEnabled(text: String) {
+        val enabled = hasText(text) and isEnabled()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(enabled).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     private fun waitForText(text: String) {

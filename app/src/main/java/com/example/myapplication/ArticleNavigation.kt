@@ -6,7 +6,11 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,6 +19,8 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.core.os.bundleOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.entryProvider
@@ -23,6 +29,7 @@ import androidx.navigation3.ui.NavDisplay
 
 private sealed interface ArticleRoute
 private data object ArticleListRoute : ArticleRoute
+private data object FavoritesRoute : ArticleRoute
 private data class ArticleDetailRoute(val articleId: Int) : ArticleRoute
 
 private val selectedArticleSaver = Saver<Article?, Any>(
@@ -39,6 +46,7 @@ private val selectedArticleSaver = Saver<Article?, Any>(
     },
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ArticleNavigation(
     searchViewModel: ArticleSearchViewModel,
@@ -48,8 +56,20 @@ internal fun ArticleNavigation(
     var selectedArticle by rememberSaveable(stateSaver = selectedArticleSaver) {
         mutableStateOf<Article?>(null)
     }
-    val backStack = listOfNotNull(ArticleListRoute, selectedArticle?.let { ArticleDetailRoute(it.id) })
-    val onBack = { selectedArticle = null }
+    var showingFavorites by rememberSaveable { mutableStateOf(false) }
+    val backStack = listOfNotNull(
+        ArticleListRoute,
+        FavoritesRoute.takeIf { showingFavorites },
+        selectedArticle?.let { ArticleDetailRoute(it.id) },
+    )
+    val onBack = {
+        if (selectedArticle != null) selectedArticle = null else showingFavorites = false
+    }
+    // 从点击的行取快照，收藏文章可能不在当前搜索结果中。
+    val openArticle = { article: Article ->
+        Log.d("ArticleClick", "articleId=${article.id}")
+        selectedArticle = article
+    }
 
     NavDisplay(
         backStack = backStack,
@@ -60,17 +80,30 @@ internal fun ArticleNavigation(
             entry<ArticleListRoute> {
                 val query by searchViewModel.query.collectAsStateWithLifecycle()
                 val searchUiState by searchViewModel.uiState.collectAsStateWithLifecycle()
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                val focusManager = LocalFocusManager.current
+                Scaffold(
+                    topBar = {
+                        TopAppBar(
+                            title = { Text(stringResource(R.string.article_list_title)) },
+                            actions = {
+                                TextButton(
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        showingFavorites = true
+                                    },
+                                ) {
+                                    Text(stringResource(R.string.favorites_title))
+                                }
+                            },
+                        )
+                    },
+                ) { innerPadding ->
                     ArticleSearchScreen(
                         query = query,
                         uiState = searchUiState,
                         onQueryChange = searchViewModel::onQueryChange,
                         onRetry = searchViewModel::retry,
-                        onArticleClick = { articleId ->
-                            Log.d("ArticleClick", "articleId=$articleId")
-                            val articles = (searchUiState as? ArticleSearchUiState.Success)?.articles
-                            selectedArticle = articles?.firstOrNull { it.id == articleId }
-                        },
+                        onArticleClick = openArticle,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(innerPadding)
@@ -78,6 +111,17 @@ internal fun ArticleNavigation(
                             .imePadding(),
                     )
                 }
+            }
+            entry<FavoritesRoute> {
+                val favorites by favoritesViewModel.favorites.collectAsStateWithLifecycle(
+                    initialValue = FavoriteListState.Loading,
+                )
+                FavoriteArticlesScreen(
+                    state = favorites,
+                    onArticleClick = openArticle,
+                    onRetry = favoritesViewModel::retryRead,
+                    onBack = onBack,
+                )
             }
             entry<ArticleDetailRoute> { route ->
                 val article = remember(route.articleId) {
@@ -93,6 +137,8 @@ internal fun ArticleNavigation(
                     article = article,
                     favoriteStatus = favoriteStatus,
                     onSaveFavorite = favoritesViewModel::save,
+                    onRemoveFavorite = favoritesViewModel::remove,
+                    onRetryRead = favoritesViewModel::retryRead,
                     onBack = onBack,
                 )
             }

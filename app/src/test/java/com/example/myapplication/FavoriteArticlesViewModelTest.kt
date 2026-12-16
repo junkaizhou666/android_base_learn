@@ -77,18 +77,101 @@ class FavoriteArticlesViewModelTest {
     }
 
     @Test
-    fun readErrorIsDifferentFromAnEmptyResult() = runTest {
+    fun collectionAndDetailFollowTheSameRowsDuringSaveAndRemove() = runTest {
+        val viewModel = FavoriteArticlesViewModel(dao)
+        val lists = mutableListOf<FavoriteListState>()
+        val statuses = mutableListOf<FavoriteArticleStatus>()
+        backgroundScope.launch { viewModel.favorites.toList(lists) }
+        backgroundScope.launch { viewModel.observeStatus(article.id).toList(statuses) }
+        runCurrent()
+        assertEquals(FavoriteListState.Content(emptyList()), lists.last())
+
+        dao.allowWrite.complete(Unit)
+        viewModel.save(article)
+        runCurrent()
+        assertEquals(FavoriteListState.Content(listOf(article)), lists.last())
+        assertEquals(FavoriteArticleStatus.Saved, statuses.last())
+
+        viewModel.remove(article.id)
+        viewModel.remove(article.id)
+        viewModel.save(article)
+        runCurrent()
+        assertEquals(1, dao.deleteCount)
+        assertEquals(1, dao.insertCount)
+        assertEquals(FavoriteArticleStatus.Removing, statuses.last())
+        assertEquals(FavoriteListState.Content(listOf(article)), lists.last())
+
+        dao.allowDelete.complete(Unit)
+        runCurrent()
+        assertEquals(FavoriteArticleStatus.NotSaved, statuses.last())
+        assertEquals(FavoriteListState.Content(emptyList()), lists.last())
+        assertEquals(FavoriteListState.Content(emptyList()), FavoriteArticlesViewModel(dao).favorites.first())
+    }
+
+    @Test
+    fun failedRemovalKeepsFavoriteAndRetryOnlyRemovesTheSelectedId() = runTest {
+        val viewModel = FavoriteArticlesViewModel(dao)
+        val other = article.copy(id = 99, author = "小周", url = null)
+        dao.allowWrite.complete(Unit)
+        dao.allowDelete.complete(Unit)
+        viewModel.save(article)
+        viewModel.save(other)
+        runCurrent()
+
+        dao.writeFails = true
+        viewModel.remove(article.id)
+        runCurrent()
+        assertEquals(FavoriteArticleStatus.RemoveFailed, viewModel.observeStatus(article.id).first())
+        assertEquals(FavoriteListState.Content(listOf(article, other)), viewModel.favorites.first())
+        assertEquals(FavoriteArticleStatus.Saved, viewModel.observeStatus(other.id).first())
+
+        dao.writeFails = false
+        viewModel.remove(article.id)
+        runCurrent()
+        assertEquals(2, dao.deleteCount)
+        assertEquals(FavoriteArticleStatus.NotSaved, viewModel.observeStatus(article.id).first())
+        assertEquals(FavoriteListState.Content(listOf(other)), viewModel.favorites.first())
+    }
+
+    @Test
+    fun readErrorIsDifferentFromAnEmptyResultAndRetryResubscribes() = runTest {
         dao.readFails = true
         val viewModel = FavoriteArticlesViewModel(dao)
-        assertEquals(FavoriteArticleStatus.ReadFailed, viewModel.observeStatus(article.id).first())
+        val lists = mutableListOf<FavoriteListState>()
+        val statuses = mutableListOf<FavoriteArticleStatus>()
+        backgroundScope.launch { viewModel.favorites.toList(lists) }
+        backgroundScope.launch { viewModel.observeStatus(article.id).toList(statuses) }
+        runCurrent()
+        assertEquals(FavoriteArticleStatus.ReadFailed, statuses.last())
+        assertEquals(FavoriteListState.ReadFailed, lists.last())
+
+        dao.readFails = false
+        viewModel.retryRead()
+        runCurrent()
+        assertEquals(FavoriteArticleStatus.NotSaved, statuses.last())
+        assertEquals(FavoriteListState.Content(emptyList()), lists.last())
     }
 
     private class FakeFavoriteDao : FavoriteArticleDao {
         val rows = MutableStateFlow<Map<Int, FavoriteArticleEntity>>(emptyMap())
         val allowWrite = CompletableDeferred<Unit>()
+        val allowDelete = CompletableDeferred<Unit>()
         var insertCount = 0
+        var deleteCount = 0
         var writeFails = false
         var readFails = false
+
+        override fun observeAll() = rows.map {
+            if (readFails) throw SQLiteException()
+            it.values.toList()
+        }
+
+        override suspend fun deleteById(articleId: Int) {
+            deleteCount++
+            allowDelete.await()
+            if (writeFails) throw SQLiteException()
+            rows.value -= articleId
+        }
 
         override fun observeFavorite(articleId: Int) = rows.map {
             if (readFails) throw SQLiteException()

@@ -1,5 +1,11 @@
 <resources>
     <string name="app_name">My Application</string>
+    <string name="article_list_title">技术文章</string>
+    <string name="favorites_title">我的收藏</string>
+    <string name="favorites_empty">还没有收藏文章</string>
+    <string name="favorites_browse">去浏览文章</string>
+    <string name="favorites_read_failed">无法读取收藏列表</string>
+    <string name="retry_action">重试</string>
     <string name="search_article_title">搜索文章</string>
     <string name="clear_article_search">清空</string>
     <string name="finish_article_search_input">完成</string>
@@ -8,15 +14,21 @@
     <string name="article_search_error">搜索失败，请重试</string>
     <string name="refresh_article_search">刷新</string>
     <string name="article_refresh_error">刷新失败，仍显示上次的结果</string>
-    <string name="retry_article_search">重试</string>
     <string name="article_detail_title">文章详情</string>
     <string name="article_detail_back">返回</string>
     <string name="article_not_found">未找到这篇文章</string>
     <string name="article_unknown_author">匿名作者</string>
     <string name="article_no_link">暂无链接</string>
+    <string name="article_open_original">打开原文</string>
+    <string name="article_offline">当前无网络连接，联网后可打开原文</string>
+    <string name="article_no_browser">没有可打开此链接的浏览器</string>
+    <string name="article_open_failed">无法打开原文，请检查浏览器设置</string>
     <string name="article_save_favorite">收藏</string>
     <string name="article_favorite_saving">收藏中…</string>
     <string name="article_favorite_saved">已收藏</string>
+    <string name="article_remove_favorite">取消收藏</string>
+    <string name="article_favorite_removing">取消中…</string>
+    <string name="article_favorite_remove_failed">取消收藏失败，请重试</string>
     <string name="article_favorite_read_failed">无法读取收藏状态</string>
     <string name="article_favorite_save_failed">收藏失败，请重试</string>
 </resources>
