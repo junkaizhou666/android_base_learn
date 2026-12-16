@@ -9,5 +9,8 @@ open class ArticleApplication : Application() {
         Room.databaseBuilder(this, ArticleDatabase::class.java, "articles.db").build()
     }
 
-    open fun createArticleRepository(): ArticleRepository = HackerNewsArticleRepository(hackerNewsApi)
+    open fun createArticleRepository(): ArticleRepository = CachingArticleRepository(
+        remote = HackerNewsArticleRepository(hackerNewsApi),
+        cache = articleDatabase.searchCacheDao(),
+    )
 }

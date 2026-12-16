@@ -13,10 +13,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.IOException
 
+enum class RefreshState { Idle, Refreshing, Failed }
+
 sealed interface ArticleSearchUiState {
     data object Loading : ArticleSearchUiState
-    data class Success(val articles: List<Article>) : ArticleSearchUiState
-    data object Empty : ArticleSearchUiState
+    // 空列表也是一次成功的搜索，离线时同样可以恢复关键词和空结果。
+    data class Success(
+        val articles: List<Article>,
+        val refresh: RefreshState = RefreshState.Idle,
+    ) : ArticleSearchUiState
     data object Error : ArticleSearchUiState
 }
 
@@ -24,7 +29,7 @@ class ArticleSearchViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val repository: ArticleRepository,
 ) : ViewModel() {
-    val query: StateFlow<String> = savedStateHandle.getStateFlow(QUERY_KEY, "")
+    val query: StateFlow<String>
     private val _uiState = MutableStateFlow<ArticleSearchUiState>(ArticleSearchUiState.Loading)
     val uiState: StateFlow<ArticleSearchUiState> = _uiState.asStateFlow()
     private var searchJob: Job? = null
@@ -32,7 +37,10 @@ class ArticleSearchViewModel(
 
     init {
         Log.d("ArticleLifecycle", "ArticleSearchViewModel.init id=$instanceId")
-        search(query.value)
+        // getStateFlow 会写入默认值，需要先区分全新启动和用户主动清空后的恢复。
+        val restoredQuery = savedStateHandle.get<String>(QUERY_KEY)
+        query = savedStateHandle.getStateFlow(QUERY_KEY, "")
+        search(restoredQuery)
     }
 
     fun onQueryChange(query: String) {
@@ -42,25 +50,37 @@ class ArticleSearchViewModel(
     }
 
     fun retry() {
-        search(query.value)
+        search(query.value, visible = _uiState.value as? ArticleSearchUiState.Success)
     }
 
-    private fun search(query: String, debounceMillis: Long = 0L) {
+    private fun search(
+        requestedQuery: String?,
+        debounceMillis: Long = 0L,
+        visible: ArticleSearchUiState.Success? = null,
+    ) {
         searchJob?.cancel()
-        _uiState.value = ArticleSearchUiState.Loading
+        _uiState.value = visible?.copy(refresh = RefreshState.Refreshing) ?: ArticleSearchUiState.Loading
         searchJob = viewModelScope.launch {
             delay(debounceMillis)
+            val cached = if (visible == null) repository.lastSearch() else null
+            ensureActive()
+            val keyword = requestedQuery ?: cached?.query.orEmpty()
+            if (requestedQuery == null) savedStateHandle[QUERY_KEY] = keyword
+
+            // 只有同一关键词才能沿用旧结果，搜索其他词时不能把旧文章当成新结果。
+            val previous = visible ?: cached?.takeIf { it.query == keyword }?.let {
+                ArticleSearchUiState.Success(it.articles)
+            }
+            if (previous != null) {
+                _uiState.value = previous.copy(refresh = RefreshState.Refreshing)
+            }
             try {
-                val articles = repository.search(query)
+                val articles = repository.search(keyword)
                 ensureActive()
-                _uiState.value = if (articles.isEmpty()) {
-                    ArticleSearchUiState.Empty
-                } else {
-                    ArticleSearchUiState.Success(articles)
-                }
+                _uiState.value = ArticleSearchUiState.Success(articles)
             } catch (_: IOException) {
                 ensureActive()
-                _uiState.value = ArticleSearchUiState.Error
+                _uiState.value = previous?.copy(refresh = RefreshState.Failed) ?: ArticleSearchUiState.Error
             }
         }
     }

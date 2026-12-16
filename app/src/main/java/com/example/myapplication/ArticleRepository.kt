@@ -5,6 +5,8 @@ import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
 interface ArticleRepository {
+    suspend fun lastSearch(): CachedSearch? = null
+
     suspend fun search(query: String): List<Article>
 }
 

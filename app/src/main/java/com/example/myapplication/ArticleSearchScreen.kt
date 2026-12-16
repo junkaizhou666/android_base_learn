@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -58,6 +60,10 @@ fun ArticleSearchScreen(
                         TextButton(onClick = finishInput) {
                             Text(stringResource(R.string.finish_article_search_input))
                         }
+                    } else if (uiState is ArticleSearchUiState.Success && uiState.refresh == RefreshState.Idle) {
+                        TextButton(onClick = onRetry) {
+                            Text(stringResource(R.string.refresh_article_search))
+                        }
                     }
                 }
             },
@@ -66,6 +72,26 @@ fun ArticleSearchScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .onFocusChanged { isSearchFocused = it.isFocused },
         )
+
+        if (uiState is ArticleSearchUiState.Success) {
+            when (uiState.refresh) {
+                RefreshState.Idle -> Unit
+                RefreshState.Refreshing -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                RefreshState.Failed -> Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.article_refresh_error),
+                        modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    TextButton(onClick = onRetry) {
+                        Text(stringResource(R.string.retry_article_search))
+                    }
+                }
+            }
+        }
 
         Box(
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -82,16 +108,19 @@ fun ArticleSearchScreen(
                     }
                 }
                 is ArticleSearchUiState.Success -> {
-                    ArticleList(
-                        articles = uiState.articles,
-                        onArticleClick = { articleId ->
-                            finishInput()
-                            onArticleClick(articleId)
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    if (uiState.articles.isEmpty()) {
+                        Text(stringResource(R.string.no_matching_articles))
+                    } else {
+                        ArticleList(
+                            articles = uiState.articles,
+                            onArticleClick = { articleId ->
+                                finishInput()
+                                onArticleClick(articleId)
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
-                ArticleSearchUiState.Empty -> Text(stringResource(R.string.no_matching_articles))
                 ArticleSearchUiState.Error -> {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(stringResource(R.string.article_search_error))
