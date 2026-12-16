@@ -2,16 +2,16 @@ package com.example.myapplication
 
 import android.os.Bundle
 import android.util.Log
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val searchViewModel: ArticleSearchViewModel by viewModels {
         viewModelFactory {
             initializer {
@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    private val favoritesViewModel: FavoriteArticlesViewModel by viewModels {
+    internal val favoritesViewModel: FavoriteArticlesViewModel by viewModels {
         viewModelFactory {
             initializer {
                 val database = (application as ArticleApplication).articleDatabase

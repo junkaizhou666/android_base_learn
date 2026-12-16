@@ -1,5 +1,7 @@
 package com.example.myapplication
 
+import android.view.View
+import android.widget.ListView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -16,10 +18,16 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.withId
+import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,6 +36,55 @@ import org.junit.runner.RunWith
 class ArticleNavigationTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun xmlFavoritesSurviveRecreationAndReflectRemovalFromDetails() {
+        val database = (compose.activity.application as ArticleTestApplication).articleDatabase
+        database.clearAllTables()
+        val article = FavoriteArticleEntity(91, "仅在收藏中的文章", null, null)
+        runBlocking { database.favoriteArticleDao().insert(article) }
+
+        compose.onNodeWithText("XML 收藏").performClick()
+        waitForXmlView(R.id.title)
+        val oldList = compose.runOnIdle { compose.activity.findViewById<ListView>(R.id.articles)!! }
+        compose.activityRule.scenario.recreate()
+        waitForXmlView(R.id.title)
+        compose.runOnIdle { assertNull(oldList.adapter) }
+        onView(withId(R.id.author)).check(matches(withText(R.string.article_unknown_author)))
+        onView(withText(article.title)).perform(click())
+
+        waitForText("已收藏")
+        compose.onNodeWithText("取消收藏").performClick()
+        waitForEnabled("收藏")
+        pressBack()
+        waitForXmlView(R.id.message)
+        onView(withId(R.id.message)).check(matches(withText(R.string.favorites_empty)))
+        onView(withId(R.id.back)).perform(click())
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
+        compose.onNodeWithText("我的收藏").performClick()
+        waitForText("还没有收藏文章")
+    }
+
+    @Test
+    fun xmlFavoritesReleaseTheirViewOnBackAndCanBeOpenedAgain() {
+        val database = (compose.activity.application as ArticleTestApplication).articleDatabase
+        database.clearAllTables()
+        compose.onNodeWithText("XML 收藏").performClick()
+        waitForXmlView(R.id.action)
+        val fragment = compose.runOnIdle {
+            compose.activity.supportFragmentManager.fragments.filterIsInstance<XmlFavoritesFragment>().single()
+        }
+        pressBack()
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.runOnUiThread { fragment.view == null && fragment.viewLifecycleOwnerLiveData.value == null }
+        }
+
+        compose.onNodeWithText("XML 收藏").performClick()
+        waitForXmlView(R.id.action)
+        onView(withId(R.id.action)).perform(click())
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
+    }
 
     @Test
     fun favoritesOpenOutsideCurrentSearchAndReturnToTheRightListAfterRemoval() {
@@ -164,6 +221,13 @@ class ArticleNavigationTest {
         searchField.assertTextContains(keyword)
         articleRow.assertIsDisplayed()
         assertEquals(articleRowTop, articleRow.getUnclippedBoundsInRoot().top)
+    }
+
+    private fun waitForXmlView(id: Int) {
+        val activity = compose.activity
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.runOnUiThread { activity.findViewById<View>(id)?.isShown == true }
+        }
     }
 
     private fun waitForEnabled(text: String) {
