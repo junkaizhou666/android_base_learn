@@ -60,6 +60,50 @@ class FavoriteArticlesViewModelTest {
     }
 
     @Test
+    fun simultaneousSavesAreDeduplicatedPerArticleInsteadOfBlockingTheWholeList() = runTest {
+        val viewModel = FavoriteArticlesViewModel(dao)
+        val other = article.copy(id = 85, author = "小李", url = null)
+
+        viewModel.save(article)
+        viewModel.save(other)
+        viewModel.save(article)
+        runCurrent()
+
+        assertEquals(2, dao.insertCount)
+        assertEquals(FavoriteArticleStatus.Saving, viewModel.observeStatus(article.id).first())
+        assertEquals(FavoriteArticleStatus.Saving, viewModel.observeStatus(other.id).first())
+        assertEquals(FavoriteListState.Content(emptyList()), viewModel.favorites.first())
+
+        dao.allowWrite.complete(Unit)
+        runCurrent()
+        assertEquals(FavoriteListState.Content(listOf(article, other)), viewModel.favorites.first())
+        assertEquals(FavoriteArticleStatus.Saved, viewModel.observeStatus(article.id).first())
+        assertEquals(FavoriteArticleStatus.Saved, viewModel.observeStatus(other.id).first())
+    }
+
+    @Test
+    fun removingAndResavingUsesTheUpdatedArticleEvenAfterTheViewModelIsRecreated() = runTest {
+        val first = FavoriteArticlesViewModel(dao)
+        dao.allowWrite.complete(Unit)
+        dao.allowDelete.complete(Unit)
+        first.save(article)
+        runCurrent()
+        first.remove(article.id)
+        runCurrent()
+        assertEquals(FavoriteListState.Content(emptyList()), first.favorites.first())
+
+        val updated = article.copy(title = "Kotlin 协程（修订版）", author = "小周", url = null)
+        val reopened = FavoriteArticlesViewModel(dao)
+        assertEquals(FavoriteArticleStatus.NotSaved, reopened.observeStatus(article.id).first())
+        reopened.save(updated)
+        runCurrent()
+        assertEquals(FavoriteListState.Content(listOf(updated)), reopened.favorites.first())
+        assertEquals(FavoriteArticleStatus.Saved, first.observeStatus(article.id).first())
+        assertEquals(2, dao.insertCount)
+        assertEquals(1, dao.deleteCount)
+    }
+
+    @Test
     fun failedWriteCanBeRetriedWithoutAffectingOtherArticles() = runTest {
         val viewModel = FavoriteArticlesViewModel(dao)
         dao.allowWrite.complete(Unit)

@@ -42,6 +42,47 @@ class ArticleNavigationTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun favoriteRoundTripAfterSearchRetryKeepsBothListsAndDetailInSync() {
+        val app = compose.activity.application as ArticleTestApplication
+        app.articleDatabase.clearAllTables()
+        val article = sampleArticles.single { it.title == "Swift 写时复制" }
+        val field = compose.onNode(hasSetTextAction())
+
+        // 测试仓库首次搜索 Swift 固定失败。重试后只通过界面增删收藏。
+        field.performClick().performTextInput("Swift")
+        field.performImeAction()
+        waitForText("搜索失败，请重试")
+        compose.onNodeWithText("重试").performClick()
+        waitForText(article.title)
+        compose.onNodeWithText(article.title).performClick()
+        waitForEnabled("收藏")
+        compose.onNodeWithText("收藏").performClick()
+        waitForText("已收藏")
+        compose.onNodeWithText("已收藏").assertIsNotEnabled()
+        compose.onNodeWithText("返回").performClick()
+
+        // XML 列表必须收到 Compose 详情页写入的那条 Room 记录。
+        compose.onNodeWithText("XML 收藏").performClick()
+        waitForFavoriteRows(article.id)
+        onView(withText(article.title)).perform(click())
+        waitForEnabled("取消收藏")
+        compose.onNodeWithText("取消收藏").performClick()
+        waitForEnabled("收藏")
+        pressBack()
+        waitForXmlView(R.id.message)
+        onView(withId(R.id.message)).check(matches(withText(R.string.favorites_empty)))
+        onView(withId(R.id.back)).perform(click())
+
+        compose.onNodeWithText("我的收藏").performClick()
+        waitForText("还没有收藏文章")
+        compose.onNodeWithText("去浏览文章").performClick()
+        field.assertTextContains("Swift")
+        compose.onNodeWithText(article.title).performClick()
+        waitForEnabled("收藏")
+        compose.onNodeWithText("已收藏").assertDoesNotExist()
+    }
+
+    @Test
     fun xmlFavoritesOpenTheRightArticleAfterAnInsertionAndRemoval() {
         val database = (compose.activity.application as ArticleTestApplication).articleDatabase
         database.clearAllTables()
