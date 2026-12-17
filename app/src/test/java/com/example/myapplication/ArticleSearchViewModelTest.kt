@@ -38,6 +38,19 @@ class ArticleSearchViewModelTest {
     }
 
     @Test
+    fun fakeSearchYieldsToTheMainDispatcherBeforeReturningResults() = runTest {
+        val articles = listOf(Article(1, "Kotlin 协程"))
+        val viewModel = ArticleSearchViewModel(SavedStateHandle(), FakeArticleRepository(articles))
+
+        // 只执行当前时刻的任务。delay 会让出线程，Thread.sleep 会阻塞到搜索结束。
+        runCurrent()
+        assertEquals(ArticleSearchUiState.Loading, viewModel.uiState.value)
+
+        advanceUntilIdle()
+        assertEquals(ArticleSearchUiState.Success(articles), viewModel.uiState.value)
+    }
+
+    @Test
     fun retryAfterFailureImmediatelySearchesTheSameKeyword() = runTest {
         val swiftArticles = listOf(Article(1, "Swift 写时复制"))
         var swiftAttempts = 0

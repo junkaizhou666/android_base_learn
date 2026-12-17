@@ -24,6 +24,11 @@ android {
 
     buildTypes {
         release {
+            // 练习包与日常 Debug 包可同时安装，各自保留收藏和搜索缓存。
+            if (providers.gradleProperty("practiceRelease").orNull == "true") {
+                applicationIdSuffix = ".practice"
+                versionNameSuffix = "-practice"
+            }
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
